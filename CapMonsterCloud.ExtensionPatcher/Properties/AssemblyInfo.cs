@@ -9,7 +9,6 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyCompany("Meteorburn")]
 [assembly: AssemblyProduct("CapMonsterCloud.ExtensionPatcher")]
 [assembly: AssemblyCopyright("Copyright © Meteorburn 2026")]
-[assembly: AssemblyTrademark("YouTube-Dorgen")]
 [assembly: AssemblyConfiguration("Release")]
 [assembly: AssemblyCulture("")]
 
