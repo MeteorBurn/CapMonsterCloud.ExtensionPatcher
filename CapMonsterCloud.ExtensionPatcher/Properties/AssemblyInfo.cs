@@ -20,13 +20,6 @@ using System.Runtime.InteropServices;
 [assembly: Obfuscation(Feature = "embed System.Numerics.Vectors.dll", Exclude = false)]
 [assembly: Obfuscation(Feature = "embed System.Runtime.CompilerServices.Unsafe.dll", Exclude = false)]
 
-// Eazfuscator.NET: Maximum protection features
-[assembly: Obfuscation(Feature = "code virtualization", Exclude = false)]
-[assembly: Obfuscation(Feature = "code control flow obfuscation", Exclude = false)]
-[assembly: Obfuscation(Feature = "encrypt symbol names with password VmwHw0s4Ccw&", Exclude = false)]
-[assembly: Obfuscation(Feature = "string encryption", Exclude = false)]
-[assembly: Obfuscation(Feature = "encrypt resources [compress]", Exclude = false)]
-[assembly: Obfuscation(Feature = "embed satellites", Exclude = false)]
 
 // Setting ComVisible to false makes the types in this assembly not visible 
 // to COM components.  If you need to access a type in this assembly from 

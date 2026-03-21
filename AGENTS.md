@@ -17,7 +17,7 @@ Repository guidance for agentic coding agents.
 - This file is the primary rules source for agents.
 
 ## Working directory
-- Run commands from: `E:\CSharp\CapMonsterCloud.ExtensionPatcher`
+- Run commands from the repository root (the directory containing `CapMonsterCloud.ExtensionPatcher.sln`)
 
 ## Build commands
 - Restore: `dotnet restore "CapMonsterCloud.ExtensionPatcher.sln"`
