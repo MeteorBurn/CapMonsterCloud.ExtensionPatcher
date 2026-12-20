@@ -12,6 +12,19 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyConfiguration("Release")]
 [assembly: AssemblyCulture("")]
 
+#if !DEBUG
+[assembly: Obfuscation(Feature = "require eazfuscator.net version >= 2026.3")]
+[assembly: Obfuscation(Feature = "string encryption", Exclude = false)]
+[assembly: Obfuscation(Feature = "encrypt resources [compress]", Exclude = false)]
+[assembly: Obfuscation(Feature = "code control flow obfuscation", Exclude = false)]
+[assembly: Obfuscation(Feature = "apply to type ChromeExtensionModifier.Program: apply to member * when method or constructor: virtualization", Exclude = false)]
+[assembly: Obfuscation(Feature = "apply to type ChromeExtensionModifier.Program: apply to member * when field and not const: virtualization", Exclude = false)]
+
+// Protobuf resolves field properties, Has* properties and Clear* methods by name.
+[assembly: Obfuscation(Feature = "apply to type CrxFile.*: apply to member * when public and property: renaming", Exclude = true)]
+[assembly: Obfuscation(Feature = "apply to type CrxFile.*: apply to member Clear* when public and method: renaming", Exclude = true)]
+#endif
+
 [assembly: Obfuscation(Feature = "embed Google.Protobuf.dll", Exclude = false)]
 [assembly: Obfuscation(Feature = "embed Newtonsoft.Json.dll", Exclude = false)]
 [assembly: Obfuscation(Feature = "embed System.Buffers.dll", Exclude = false)]
