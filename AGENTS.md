@@ -7,20 +7,27 @@ Repository guidance for agentic coding agents.
 - Main project: `CapMonsterCloud.ExtensionPatcher/CapMonsterCloud.ExtensionPatcher.csproj`
 - Runtime target: .NET Framework 4.8
 - Package style: `packages.config` + local `packages/`
-- Core logic: `CapMonsterCloud.ExtensionPatcher/Program.cs`
-- Generated code: `CapMonsterCloud.ExtensionPatcher/Crx3.cs`
+- Core logic: `CapMonsterCloud.ExtensionPatcher/Program.cs` (namespace `ChromeExtensionModifier`, single `Program` class)
+- Generated code: `CapMonsterCloud.ExtensionPatcher/Crx3.cs` (protoc output from `crx3.proto`, namespace `CrxFile`)
 
-## External rule files
-- `.cursor/rules/`: not found
-- `.cursorrules`: not found
-- `.github/copilot-instructions.md`: not found
-- This file is the primary rules source for agents.
+## Instruction files
+- This file is the single source of agent rules for every tool.
+- `CLAUDE.md` only imports this file (`@AGENTS.md`) for Claude Code; put Claude-only rules below that import, everything shared goes here.
+- No `.cursor/rules/`, `.cursorrules` or `.github/copilot-instructions.md`.
 
 ## Working directory
 - Run commands from the repository root (the directory containing `CapMonsterCloud.ExtensionPatcher.sln`)
 
+## Build prerequisites
+- .NET Framework 4.8 Developer Pack (reference assemblies). Without it the build fails with `MSB3644`.
+  - If only 4.8.1 is installed, build with `-p:TargetFrameworkVersion=v4.8.1` for a local check; do not commit that change.
+- MSBuild from Visual Studio 2022 or VS Build Tools for package restore (see below).
+- `packages/` is git-ignored, so a fresh clone must restore it before building.
+
 ## Build commands
-- Restore: `dotnet restore "CapMonsterCloud.ExtensionPatcher.sln"`
+- Restore (`packages.config` is not restored by `dotnet restore`, it reports nothing to do):
+  - `& "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe" "CapMonsterCloud.ExtensionPatcher.sln" -t:restore -p:RestorePackagesConfig=true`
+  - Alternative: `nuget restore "CapMonsterCloud.ExtensionPatcher.sln"`
 - Build Debug: `dotnet build "CapMonsterCloud.ExtensionPatcher.sln" -c Debug`
 - Build Release: `dotnet build "CapMonsterCloud.ExtensionPatcher.sln" -c Release`
 - Build project only:
@@ -29,8 +36,15 @@ Repository guidance for agentic coding agents.
 ## Run commands
 - Run built exe:
   - `"CapMonsterCloud.ExtensionPatcher\\bin\\Debug\\CapMonsterCloud.ExtensionPatcher.exe"`
-- Run with API key argument (non-interactive):
+- Run with API key argument (non-interactive key input):
   - `"CapMonsterCloud.ExtensionPatcher\\bin\\Debug\\CapMonsterCloud.ExtensionPatcher.exe" "<API_KEY>"`
+
+## Runtime behavior to know before running
+- Every exit path ends with `Console.ReadKey()`: the run needs a real console and a keypress; with redirected stdin it throws.
+- It downloads the extension from `clients2.google.com` (network required); when a `.crx` already exists it downloads the latest one just to compare versions.
+- It writes `pabjfbciaedomjjfelfafejkppknjleh.crx` and a temporary `chrome_ext_<guid>` directory into the current directory: run it from a scratch directory, not the repo root.
+- A new RSA key is generated on every packaging run and deleted with the temp directory.
+- Debug builds print the API key to the console: use a dummy key and do not share Debug logs with a real one.
 
 ## Lint and format commands
 - No linter is configured in repo (no analyzers/ruleset/editorconfig).
@@ -54,9 +68,11 @@ Repository guidance for agentic coding agents.
   - `CapMonsterCloud.ExtensionPatcher/Properties/AssemblyInfo.cs`
 - Treat as generated unless explicitly requested:
   - `CapMonsterCloud.ExtensionPatcher/Crx3.cs`
-- Do not commit build output:
+- `[assembly: Obfuscation(Feature = "embed ...")]` attributes in `AssemblyInfo.cs` are kept for an external obfuscator/embedding step; do not remove them unless asked.
+- Do not commit build output or restored packages:
   - `bin/`
   - `obj/`
+  - `packages/`
 
 ## Code style baseline
 

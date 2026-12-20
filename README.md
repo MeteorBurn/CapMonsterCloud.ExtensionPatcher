@@ -78,14 +78,16 @@ pabjfbciaedomjjfelfafejkppknjleh.crx
 
 ### Требования
 
-- [.NET SDK](https://dotnet.microsoft.com/download) (поддерживает .NET Framework 4.8)
 - Windows
+- [.NET SDK](https://dotnet.microsoft.com/download)
+- [.NET Framework 4.8 Developer Pack](https://aka.ms/msbuild/developerpacks) (без него сборка падает с `MSB3644`)
+- MSBuild из Visual Studio 2022 или VS Build Tools — для восстановления пакетов `packages.config` (`dotnet restore` их не восстанавливает)
 
 ### Команды
 
-```bash
-# Восстановить пакеты
-dotnet restore "CapMonsterCloud.ExtensionPatcher.sln"
+```powershell
+# Восстановить пакеты в packages/ (MSBuild из VS / Build Tools; альтернатива: nuget restore)
+& "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe" "CapMonsterCloud.ExtensionPatcher.sln" -t:restore -p:RestorePackagesConfig=true
 
 # Сборка Debug
 dotnet build "CapMonsterCloud.ExtensionPatcher.sln" -c Debug
@@ -119,6 +121,7 @@ CapMonsterCloud.ExtensionPatcher/
 ├── .gitignore
 ├── README.md
 ├── AGENTS.md                              # Инструкции для coding agents
+├── CLAUDE.md                              # Импорт AGENTS.md для Claude Code
 └── CapMonsterCloud.ExtensionPatcher/
     ├── Program.cs                         # Вся логика приложения
     ├── Crx3.cs                            # Авто-генерация Protobuf классов
