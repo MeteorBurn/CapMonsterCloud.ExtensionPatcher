@@ -66,9 +66,9 @@ namespace ChromeExtensionModifier
                 
                 Directory.CreateDirectory(workDir);
 
-                bool needsUpdate = true;
-                string existingVersion = null;
-                
+                bool hasKeyArgument = args.Length > 0 && !string.IsNullOrWhiteSpace(args[0]);
+                string versionCheckPath = Path.Combine(workDir, "version_check");
+
                 if (File.Exists(outputCrx))
                 {
                     FileInfo existingFile = new FileInfo(outputCrx);
@@ -84,19 +84,26 @@ namespace ChromeExtensionModifier
 #else
                         Console.WriteLine($"[*] Найден существующий .crx файл");
 #endif
-                        existingVersion = GetExtensionVersionFromCrx(outputCrx, workDir);
-                        
+                        string existingVersion = GetExtensionVersionFromCrx(outputCrx, workDir);
                         if (existingVersion != null)
                         {
                             Console.WriteLine($"[*] Текущая версия: {existingVersion}");
-                            
+
                             string latestVersion = GetLatestExtensionVersion(workDir);
                             Console.WriteLine($"[*] Последняя версия: {latestVersion}");
-                            
+
                             if (CompareVersions(existingVersion, latestVersion) >= 0)
                             {
-                                Console.WriteLine("[*] Расширение актуально, обновление не требуется");
-                                needsUpdate = false;
+                                if (!hasKeyArgument || args[0] == GetClientKeyFromExtracted(versionCheckPath))
+                                {
+                                    WriteSuccess("[*] Расширение актуально, обновление не требуется.");
+                                    CleanupWorkDir(workDir);
+                                    Console.WriteLine("\nНажмите любую клавишу для выхода...");
+                                    Console.ReadKey();
+                                    return;
+                                }
+
+                                Console.WriteLine("[*] API ключ изменён, расширение будет пересобрано");
                             }
                             else
                             {
@@ -106,60 +113,49 @@ namespace ChromeExtensionModifier
                     }
                 }
 
-                if (needsUpdate)
+                if (hasKeyArgument)
                 {
-                    if (args.Length > 0 && !string.IsNullOrWhiteSpace(args[0]))
-                    {
-                        _apiKey = args[0];
+                    _apiKey = args[0];
 #if DEBUG
-                        Console.WriteLine($"[*] Используется API ключ из аргумента командной строки");
+                    Console.WriteLine($"[*] Используется API ключ из аргумента командной строки");
 #endif
-                    }
-                    else
-                    {
-                        Console.Write("Введите CapMonsterCloud.ExtensionPatcher API ключ: ");
-                        _apiKey = Console.ReadLine();
-                    }
-                    
-                    if (string.IsNullOrWhiteSpace(_apiKey))
-                    {
-                        WriteError("[-] Ошибка: API ключ не может быть пустым");
-                        CleanupWorkDir(workDir);
-                        Console.WriteLine("\nНажмите любую клавишу для выхода...");
-                        Console.ReadKey();
-                        return;
-                    }
-
-#if DEBUG
-                    Console.WriteLine($"[*] API ключ: {_apiKey}");
-#endif
-
-                    string crxPath = DownloadExtension(workDir);
-                    Console.WriteLine($"[+] Расширение загружено");
-
-                    string extractedPath = Path.Combine(workDir, "extracted");
-                    ExtractExtension(crxPath, extractedPath);
-                    Console.WriteLine($"[+] Расширение распаковано");
-
-                    ModifyDefaultSettings(extractedPath);
-                    Console.WriteLine($"[+] API ключ установлен");
-
-                    string newCrxPath = PackageExtensionAsCrx(extractedPath, workDir, outputCrx);
-                    Console.WriteLine($"[+] Расширение упаковано как .crx");
-                }
-
-                CleanupWorkDir(workDir);
-
-                if (needsUpdate)
-                {
-                    WriteSuccess("[*] Операция успешно завершена!");
-                    WriteSuccess($"[*] Итоговый .crx файл: {outputCrx}");
                 }
                 else
                 {
-                    WriteSuccess("[*] Обновление не требуется. Расширение уже актуально!");
+                    string existingKey = GetClientKeyFromExtracted(versionCheckPath);
+                    _apiKey = string.IsNullOrWhiteSpace(existingKey) ? PromptNewApiKey() : ChooseApiKey(existingKey);
                 }
-                
+
+                if (string.IsNullOrWhiteSpace(_apiKey))
+                {
+                    WriteError("[-] Ошибка: API ключ не может быть пустым");
+                    CleanupWorkDir(workDir);
+                    Console.WriteLine("\nНажмите любую клавишу для выхода...");
+                    Console.ReadKey();
+                    return;
+                }
+
+#if DEBUG
+                Console.WriteLine($"[*] API ключ: {_apiKey}");
+#endif
+
+                string crxPath = DownloadExtension(workDir);
+                Console.WriteLine($"[+] Расширение загружено");
+
+                string extractedPath = Path.Combine(workDir, "extracted");
+                ExtractExtension(crxPath, extractedPath);
+                Console.WriteLine($"[+] Расширение распаковано");
+
+                ModifyDefaultSettings(extractedPath);
+                Console.WriteLine($"[+] API ключ установлен");
+
+                string newCrxPath = PackageExtensionAsCrx(extractedPath, workDir, outputCrx);
+                Console.WriteLine($"[+] Расширение упаковано как .crx");
+
+                CleanupWorkDir(workDir);
+                WriteSuccess("[*] Операция успешно завершена!");
+                WriteSuccess($"[*] Итоговый .crx файл: {outputCrx}");
+
                 Console.WriteLine("\nНажмите любую клавишу для выхода...");
                 Console.ReadKey();
             }
@@ -199,6 +195,69 @@ namespace ChromeExtensionModifier
             }
         }
 
+        static string GetClientKeyFromExtracted(string extractedPath)
+        {
+            try
+            {
+                string settingsPath = Path.Combine(extractedPath, "defaultSettings.json");
+                if (!File.Exists(settingsPath))
+                {
+                    return null;
+                }
+
+                JObject settings = JObject.Parse(File.ReadAllText(settingsPath));
+                return settings["clientKey"]?.ToString();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[!] Предупреждение: Не удалось прочитать API ключ из существующего .crx: {ex.Message}");
+                return null;
+            }
+        }
+
+        static string ChooseApiKey(string existingKey)
+        {
+#if DEBUG
+            Console.WriteLine($"[*] Найден API ключ в существующем расширении: {existingKey}");
+#else
+            Console.WriteLine($"[*] Найден API ключ в существующем расширении: {MaskKey(existingKey)}");
+#endif
+            Console.WriteLine("    1 - использовать существующий ключ");
+            Console.WriteLine("    2 - ввести новый ключ");
+
+            while (true)
+            {
+                Console.Write("Выберите вариант [1]: ");
+                string choice = Console.ReadLine()?.Trim();
+
+                if (string.IsNullOrEmpty(choice) || choice == "1")
+                {
+                    return existingKey;
+                }
+
+                if (choice == "2")
+                {
+                    return PromptNewApiKey();
+                }
+            }
+        }
+
+        static string PromptNewApiKey()
+        {
+            Console.Write("Введите CapMonsterCloud.ExtensionPatcher API ключ: ");
+            return Console.ReadLine()?.Trim();
+        }
+
+        static string MaskKey(string key)
+        {
+            if (key.Length <= 8)
+            {
+                return new string('*', key.Length);
+            }
+
+            return key.Substring(0, 4) + new string('*', key.Length - 8) + key.Substring(key.Length - 4);
+        }
+
         static string GetLatestExtensionVersion(string workDir)
         {
             try
@@ -206,21 +265,19 @@ namespace ChromeExtensionModifier
                 string tempCrxPath = DownloadExtension(workDir);
                 string tempExtractPath = Path.Combine(workDir, "latest_version_check");
                 ExtractExtension(tempCrxPath, tempExtractPath);
-                
+
                 string manifestPath = Path.Combine(tempExtractPath, "manifest.json");
-                if (File.Exists(manifestPath))
+                string version = JObject.Parse(File.ReadAllText(manifestPath))["version"]?.ToString();
+                if (string.IsNullOrWhiteSpace(version))
                 {
-                    string manifestContent = File.ReadAllText(manifestPath);
-                    JObject manifest = JObject.Parse(manifestContent);
-                    return manifest["version"]?.ToString();
+                    throw new InvalidDataException("В manifest.json отсутствует версия расширения.");
                 }
-                
-                return "0.0.0";
+
+                return version;
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[!] Предупреждение: Не удалось получить последнюю версию: {ex.Message}");
-                return "0.0.0";
+                throw new InvalidOperationException($"Не удалось получить последнюю версию: {ex.Message}", ex);
             }
         }
 
